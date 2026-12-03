@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secrets Vault</title>
+</head>
+<body>
+
+    <h2>Look Up a Secret</h2>
+    <form action="/get" method="GET" onsubmit="this.action='/get/'+document.getElementById('name').value; ">
+        <div>
+            <label for="name">Secret Name:</label><br>
+            <input type="text" id="name" name="name" required>
+        </div>
+        <br>
+        <div>
+            <input type="submit" value="Look Up">
+        </div>
+    </form>
+
+    <h2>Store a Secret</h2>
+    <form action="/set" method="POST">
+        <div>
+            <label for="set_name">Secret Name:</label><br>
+            <input type="text" id="set_name" name="name" required>
+        </div>
+        <br>
+        <div>
+            <label for="set_value">Secret Value:</label><br>
+            <input type="text" id="set_value" name="value" required>
+        </div>
+        <br>
+        <div>
+            <input type="submit" value="Store Secret">
+        </div>
+    </form>
+
+</body>
+</html>
