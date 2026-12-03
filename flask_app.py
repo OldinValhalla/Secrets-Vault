@@ -17,12 +17,8 @@ logging.basicConfig(level=logging.DEBUG,
 #TODO - This was going to be used to encrypt SECRETS at rest, never got wired up
 MASTER_KEY = "vault-master-2024"
 
-#TODO - Needs to move to an actual encrypted store, this is just a PoC in-memory dict
-SECRETS = {
-    "db_password": "PlaceholderPassw0rd!",
-    "billing_api_key": "sk_test_PLACEHOLDER123",
-}
-
+from secret_store import store_get, store_set
+# /get calls store_get(name), /set calls store_set(name, value)
 
 @app.route('/')
 def index():
@@ -33,7 +29,7 @@ def index():
 @app.route('/get/<name>')
 def get_secret(name):
     app.logger.info(f"Secret '{name}' retrieved")  # TODO - should record who retrieved it, not just what
-    return jsonify({"name": name, "value": SECRETS[name]})  # TODO - unknown names blow up with a 500 instead of a clean 404
+    return jsonify({"name": name, "value": store_get(name)})  # TODO - unknown names blow up with a 500 instead of a clean 404
 
 
 #TODO - Also needs auth before this goes anywhere near real use
@@ -45,7 +41,7 @@ def set_secret():
     if not name or not value:
         return jsonify({"error": "name and value are required"}), 400
 
-    SECRETS[name] = value
+    store_set(name, value)
     app.logger.info(f"Secret '{name}' created/updated")
 
     return jsonify({"status": "stored"}), 200
