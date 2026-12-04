@@ -46,6 +46,30 @@ def set_secret():
 
     return jsonify({"status": "stored"}), 200
 
-# Starts the flask development server in HTTP; change to encorporate certs for TLS. 
+
+# Changed from starting the flask development server in HTTP; to encorporate Flask Certs for TLS.
 if __name__ == '__main__':
-    app.run(host='0.0.0.0')
+
+    tls_context = ssl.SSLContext(
+        ssl.PROTOCOL_TLS_SERVER
+    )
+
+    tls_context.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls_context.maximum_version = ssl.TLSVersion.TLSv1_3
+
+    tls_context.set_ciphers(
+        "ECDHE-RSA-AES256-GCM-SHA384:"
+        "ECDHE-RSA-AES128-GCM-SHA256"
+    )
+
+    tls_context.load_cert_chain(
+        certfile="/app/certs/flask.crt",
+        keyfile="/app/certs/flask.key"
+    )
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        ssl_context=tls_context,
+        debug=False
+    )
