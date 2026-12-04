@@ -6,6 +6,8 @@ services:
       dockerfile: flask_dockerfile
     volumes:
       - ./logs:/app/logs
+      - ./certs/flask/flask.crt:/app/certs/flask.crt:ro
+      - ./certs/flask/flask.key:/app/certs/flask.key:ro
     expose:
       - "5000"
 
@@ -13,6 +15,11 @@ services:
     build:
       context: .
       dockerfile: nginx_dockerfile
+
+    volumes:
+      - ./certs/nginx/nginx.crt:/etc/nginx/certs/nginx.crt:ro
+      - ./certs/nginx/nginx.key:/etc/nginx/certs/nginx.key:ro
+      - ./certs/flask/flask.crt:/etc/nginx/certs/flask.crt:ro
     ports:
       - "443:443"
     depends_on:

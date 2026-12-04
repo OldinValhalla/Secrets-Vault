@@ -123,3 +123,42 @@ KeyError: 'Boob'
 2026-12-03 13:15:01,418 INFO app Thread-15 (process_request_thread) : Secret 'db_password' retrieved
 2026-12-03 13:15:01,418 INFO werkzeug Thread-15 (process_request_thread) : 172.18.0.3 - - [03/Dec/2026 13:15:01] "GET /get/db_password?name=db_password HTTP/1.1" 200 -
 2026-12-03 13:15:01,452 INFO werkzeug Thread-16 (process_request_thread) : 172.18.0.3 - - [03/Dec/2026 13:15:01] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-12-04 09:56:30,915 INFO werkzeug MainThread : [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on https://127.0.0.1:5000
+ * Running on https://172.18.0.2:5000
+2026-12-04 09:56:30,915 INFO werkzeug MainThread : [33mPress CTRL+C to quit[0m
+2026-12-04 09:58:26,349 INFO werkzeug Thread-1 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 09:58:26] "GET / HTTP/1.1" 200 -
+2026-12-04 09:58:26,368 INFO werkzeug Thread-2 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 09:58:26] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-12-04 10:00:28,384 INFO werkzeug Thread-3 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "GET / HTTP/1.1" 200 -
+2026-12-04 10:00:28,405 INFO werkzeug Thread-4 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "[33mGET /nmaplowercheck1796378428 HTTP/1.1[0m" 404 -
+2026-12-04 10:00:28,407 INFO werkzeug Thread-5 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "[33mPOST /sdk HTTP/1.1[0m" 404 -
+2026-12-04 10:00:28,425 INFO werkzeug Thread-6 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "[33mGET /evox/about HTTP/1.1[0m" 404 -
+2026-12-04 10:00:28,426 INFO werkzeug Thread-7 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "[33mGET /HNAP1 HTTP/1.1[0m" 404 -
+2026-12-04 10:00:28,443 INFO werkzeug Thread-8 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "GET / HTTP/1.1" 200 -
+2026-12-04 10:00:28,459 INFO werkzeug Thread-9 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:00:28] "GET / HTTP/1.1" 200 -
+2026-12-04 10:03:32,531 INFO werkzeug Thread-10 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "GET / HTTP/1.1" 200 -
+2026-12-04 10:03:32,553 INFO werkzeug Thread-11 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "[33mPOST /sdk HTTP/1.1[0m" 404 -
+2026-12-04 10:03:32,555 INFO werkzeug Thread-12 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "[33mGET /nmaplowercheck1796378612 HTTP/1.1[0m" 404 -
+2026-12-04 10:03:32,573 INFO werkzeug Thread-13 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "[33mGET /evox/about HTTP/1.1[0m" 404 -
+2026-12-04 10:03:32,574 INFO werkzeug Thread-14 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "[33mGET /HNAP1 HTTP/1.1[0m" 404 -
+2026-12-04 10:03:32,590 INFO werkzeug Thread-15 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "GET / HTTP/1.1" 200 -
+2026-12-04 10:03:32,606 INFO werkzeug Thread-16 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:03:32] "GET / HTTP/1.1" 200 -
+2026-12-04 10:04:59,788 INFO werkzeug Thread-17 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "GET / HTTP/1.1" 200 -
+2026-12-04 10:04:59,808 INFO werkzeug Thread-18 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "[33mGET /nmaplowercheck1796378699 HTTP/1.1[0m" 404 -
+2026-12-04 10:04:59,810 INFO werkzeug Thread-19 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "[33mPOST /sdk HTTP/1.1[0m" 404 -
+2026-12-04 10:04:59,829 INFO werkzeug Thread-20 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "[33mGET /HNAP1 HTTP/1.1[0m" 404 -
+2026-12-04 10:04:59,830 INFO werkzeug Thread-21 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "[33mGET /evox/about HTTP/1.1[0m" 404 -
+2026-12-04 10:04:59,850 INFO werkzeug Thread-22 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "GET / HTTP/1.1" 200 -
+2026-12-04 10:04:59,867 INFO werkzeug Thread-23 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:04:59] "GET / HTTP/1.1" 200 -
+2026-12-04 10:56:34,525 INFO werkzeug Thread-25 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:56:34] "GET / HTTP/1.1" 200 -
+2026-12-04 10:56:39,564 INFO werkzeug Thread-26 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:56:39] "GET / HTTP/1.1" 200 -
+2026-12-04 10:57:14,743 INFO werkzeug MainThread : [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on https://127.0.0.1:5000
+ * Running on https://172.18.0.2:5000
+2026-12-04 10:57:14,743 INFO werkzeug MainThread : [33mPress CTRL+C to quit[0m
+2026-12-04 10:57:18,960 INFO werkzeug Thread-1 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:57:18] "GET / HTTP/1.1" 200 -
+2026-12-04 10:57:30,547 INFO werkzeug Thread-2 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:57:30] "GET / HTTP/1.1" 200 -
+2026-12-04 10:57:30,575 INFO werkzeug Thread-3 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:57:30] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-12-04 10:57:47,719 INFO werkzeug Thread-4 (process_request_thread) : 172.18.0.3 - - [04/Dec/2026 10:57:47] "GET / HTTP/1.1" 200 -
