@@ -5,3 +5,5 @@ certs/
 __pycache__/
 *.pyc
 .venv/
+logs/*.log
+logs/*.logs
