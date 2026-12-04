@@ -6,6 +6,7 @@ services:
       dockerfile: flask_dockerfile
     volumes:
       - ./logs:/app/logs
+      - vault_data:/app/data
     expose:
       - "5000"
 
@@ -17,3 +18,6 @@ services:
       - "443:443"
     depends_on:
       - flask
+
+volumes:
+  vault_data:

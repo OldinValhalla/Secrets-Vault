@@ -12,6 +12,8 @@ COPY flask_app.py /app/app.py
 
 COPY secret_store.py /app/secret_store.py
 
+COPY users.py creature_user.py /app/
+
 RUN mkdir -p /app/logs
 
 EXPOSE 5000
