@@ -1,9 +1,27 @@
-certs/
+
+
+# Cryptographic material
 *.key
+certs/
+runtime_secrets/
+
+# Local application data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Runtime logs
+logs/
+logs/*.log
+logs/*.logs
+
+# Enviro config
 .env
 .env.*
+
+# Python
 __pycache__/
 *.pyc
 .venv/
-logs/*.log
-logs/*.logs
