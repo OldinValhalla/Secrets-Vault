@@ -1,9 +1,13 @@
 import os
 import logging
-import ssl 
+import ssl
 
-from flask import Flask, render_template, request, jsonify
-from users import load_users, save_users, verify_login, is_locked, record_failure, clear_failures, USERS_PATH, USERNAME_RE
+
+from flask import Flask, render_template, request, jsonify, make_response
+from sessions import create_session, get_session, destroy_session
+from users import load_users, verify_login, is_locked, record_failure, clear_failures, USERS_PATH, USERNAME_RE
+
+SECURE_COOKIES = os.environ.get("SECURE_COOKIES", "1") != "0"
 
 USERS = load_users(USERS_PATH)  # Load users at startup
 
@@ -40,12 +44,15 @@ def login():
 
     if user_record:
         clear_failures(username)  # Clear failures on successful login
+        session_id = create_session(username)
+        response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+        response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
         app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
-        return jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200
+        return response
     else:
         record_failure(username)
         app.logger.warning(f"Login failed: {safe_name}")
-        return jsonify({"error": "Invalid credentials"}), 401
+        return jsonify({"error": "invalid credentials"}), 401
 
 @app.route('/')
 def index():
