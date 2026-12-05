@@ -3,7 +3,7 @@ import logging
 import ssl
 
 
-from flask import Flask, render_template, request, jsonify, make_response
+from flask import Flask, render_template, request, jsonify, make_response, g
 from sessions import create_session, get_session, destroy_session
 from users import load_users, verify_login, is_locked, record_failure, clear_failures, USERS_PATH, USERNAME_RE
 
@@ -27,14 +27,27 @@ MASTER_KEY = "vault-master-2024"
 from secret_store import store_get, store_set
 # /get calls store_get(name), /set calls store_set(name, value)
 
+@app.before_request
+def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
+    if request.endpoint in ["index", "login"]:
+        return  # Allow access to index and login without session
+
+    session_id = request.cookies.get("session_id")
+    username = get_session(session_id)
+    record = USERS.get(username) if username else None
+    if record is None:
+        app.logger.warning("Unauthorized request blocked")
+        return jsonify({"error": "Unauthorized"}), 401
+    g.username = username
+    g.role = record["role"]  # Store the role in the global context for logging purposes
+
 @app.route('/login', methods=['POST'])
 def login():
     username = request.form.get('username')
     password = request.form.get('password')
 
     if not username or not password:
-        return jsonify({"error": "Username and password are required"}), 400
-
+        return jsonify({"error": "Login required"}), 401
     safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
 
     if is_locked(username):
@@ -80,6 +93,14 @@ def set_secret():
 
     return jsonify({"status": "stored"}), 200
 
+@app.route('/logout', methods=['POST'])
+def logout():
+    session_id = request.cookies.get('session_id')
+    destroy_session(session_id)
+    response = make_response(jsonify({"message": "Logged out"}), 200)
+    response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
+    app.logger.info(f"Logout: {g.username})")
+    return response
 
 # Changed from starting the flask development server in HTTP; to encorporate Flask Certs for TLS.
 if __name__ == '__main__':
