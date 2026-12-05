@@ -17,8 +17,8 @@ def read_username_and_role():
 #2. refuse if the username doesnt match USERNAME_RE or the role isnt in ROLES
 
 def validate_username_and_role(username, role):
-    if not USERNAME_RE.match(username):
-        print(f"Error: Username '{username}' is invalid. It must be 3-32 characters long and can only contain alphanumeric characters, underscores, dots, or hyphens.")
+    if not USERNAME_RE.fullmatch(username):
+        print(f"Error: Username '{username}' is invalid. It must be between 3-32 characters long and can only contain alphanumeric characters, and underscores.")
         sys.exit(1)
     if role not in ROLES:
         print(f"Error: Role '{role}' is invalid. It must be one of {ROLES}.")
@@ -65,7 +65,7 @@ def create_user_record(users, username, role, password):
     hashed_password = generate_password_hash(password)
     users[username] = {
         "role": role,
-        "password": hashed_password,
+        "password_hash": hashed_password,
         "allowed": []
     }
     save_users(USERS_PATH, users)
