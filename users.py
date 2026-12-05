@@ -17,6 +17,14 @@ ROLES = ['admin', 'reader']  # Define roles for users
 
 USERS_PATH = os.environ.get("USERS_PATH", "/app/data/users.json")  # File to store user data
 
+MAX_FAILURES = 3
+
+LOCKOUT_WINDOW = 15 * 60 # 15 minutes in seconds. Meets V-222432 
+
+_failures = {}
+
+_failures_lock = threading.Lock()
+
 def load_users(path):
     """Load users from a JSON file."""
     with open(path, 'r') as f:
@@ -48,3 +56,32 @@ def verify_login(users, username, password):
     password_ok = check_password_hash(hash_to_check, password)
 
     return record if record and password_ok else None
+
+
+def _recent(username):
+    now = time.time()
+    with _failures_lock:
+        times = [t for t in _failures.get(username, []) if now - t < LOCKOUT_WINDOW]
+        if times:
+            _failures[username] = times
+        else:
+            _failures.pop(username, None)
+    return times
+
+def is_locked(username): #true if len(_recent(username)) >= MAX_FAILURES
+    return len(_recent(username)) >= MAX_FAILURES
+
+
+def record_failure(username): #record a failure for username
+    if not isinstance(username, str) or not USERNAME_RE.fullmatch(username):
+        return
+    with _failures_lock:
+        times = _failures.get(username, [])
+        times.append(time.time())
+        _failures[username] = times
+
+def clear_failures(username): #clear failures for username
+    if not isinstance(username, str) or not USERNAME_RE.fullmatch(username):
+        return
+    with _failures_lock:
+        _failures.pop(username, None)
