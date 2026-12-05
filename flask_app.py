@@ -3,6 +3,9 @@ import logging
 import ssl 
 
 from flask import Flask, render_template, request, jsonify
+from users import load_users, save_users, verify_login, is_locked, record_failure, clear_failures, USERS_PATH, USERNAME_RE
+
+USERS = load_users(USERS_PATH)  # Load users at startup
 
 app = Flask(__name__)
 
@@ -19,6 +22,30 @@ MASTER_KEY = "vault-master-2024"
 
 from secret_store import store_get, store_set
 # /get calls store_get(name), /set calls store_set(name, value)
+
+@app.route('/login', methods=['POST'])
+def login():
+    username = request.form.get('username')
+    password = request.form.get('password')
+
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
+
+    safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
+
+    if is_locked(username):
+        app.logger.warning(f"Login blocked, account locked: {safe_name}")
+        return jsonify({"error": "invalid credentials"}), 401 
+    user_record = verify_login(USERS, username, password)
+
+    if user_record:
+        clear_failures(username)  # Clear failures on successful login
+        app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
+        return jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200
+    else:
+        record_failure(username)
+        app.logger.warning(f"Login failed: {safe_name}")
+        return jsonify({"error": "Invalid credentials"}), 401
 
 @app.route('/')
 def index():
