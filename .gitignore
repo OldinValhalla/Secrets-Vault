@@ -1,3 +1,4 @@
+certs/
 *.key
 .env
 .env.*
@@ -6,3 +7,5 @@ __pycache__/
 .venv/
 logs/*.log
 logs/*.logs
+users.json
+
