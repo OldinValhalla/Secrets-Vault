@@ -12,7 +12,7 @@ COPY flask_app.py /app/app.py
 
 COPY secret_store.py /app/secret_store.py
 
-COPY users.py create_user.py /app/
+COPY users.py create_user.py sessions.py /app/
 
 RUN mkdir -p /app/logs
 
