@@ -93,7 +93,7 @@ except (OSError, ValueError):
 
 @app.before_request
 def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
-    if request.endpoint in ["index", "login"]:
+    if request.endpoint in ["login"]:
         return  # Allow access to index and login without session
 
     session_id = request.cookies.get("session_id")
@@ -101,6 +101,8 @@ def load_session(): #let request through if request.endpoint is "index" or "logi
     record = USERS.get(username) if username else None
     if record is None:
         app.logger.warning("Unauthorized request blocked")
+        if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
+            return redirect("/login")
         return jsonify({"error": "Unauthorized"}), 401
     g.username = username
     g.role = record["role"]  # Store the role in the global context for logging purposes
@@ -172,9 +174,10 @@ def logout():
 # 5. FRONTEND ROUTES
 # ==================================================
 
+
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', username=g.username, role=g.role)
 
 
 # ==================================================
@@ -245,6 +248,14 @@ def create_secret():
     return jsonify({
         "status": "created"
     }), 201
+
+#lookup secret for html
+@app.route("/lookup", methods=["GET"])
+def lookup_secret():
+    name =request.args.get("name")
+    if not valid_secret_name(name):
+        return jsonify({"error": "invalid secret name"}), 400
+    return redirect(f"/get/{name}", code=303)
 
 
 # Read secret
