@@ -47,8 +47,8 @@ SECURE_COOKIES = os.environ.get(
 app = Flask(__name__)
 
 
-#TODO - Need to check what the logging requirements for the STIG are
-logging.basicConfig(level=logging.DEBUG,
+#Audit logging: who, what, when, from where (see log lines below)
+logging.basicConfig(level=logging.INFO,
                     format='%(asctime)s %(levelname)s %(name)s %(threadName)s : %(message)s',
                     handlers=[
                         logging.FileHandler("/app/logs/flask_app.log"),
@@ -99,8 +99,8 @@ def client_ip():
     except ValueError: 
         return "unknown"
 
-@app.before_request
-def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
+@app.before_request #every route except /login requires a valid session
+def load_session(): 
     if request.endpoint in ["login"]:
         return  # Allow access to index and login without session
 
@@ -314,7 +314,6 @@ def get_secret(name):
 
 # Update secret
 # New function to allow previously stored secrets to be changed and updated
-# TODO till requires Auth to verify accounts are ADMIN before calling this function.
 @app.route("/update", methods=["POST"])
 def update_secret():
 
@@ -390,7 +389,6 @@ def delete_secret():
 # ==================================================
 
 # Prevent raw database exceptions from being returned to users
-# TODO Review later for merging with LOGGING and IDENTITY of and AUTHENTICATED USER. 
 @app.errorhandler(sqlite3.Error)
 def handle_database_error(error):
 
