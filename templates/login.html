@@ -6,6 +6,7 @@
     <title>Login</title>
 </head>
 <body>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     <form action="/login" method="POST">
         <div>
             <label for="username">Username:</label>

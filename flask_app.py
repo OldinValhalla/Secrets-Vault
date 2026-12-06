@@ -14,7 +14,8 @@ from flask import (
     request,
     jsonify,
     make_response,
-    g
+    g,
+    redirect
 )
 
 from cryptography.fernet import InvalidToken
@@ -118,33 +119,43 @@ def prevent_caching(response):
 # 4. AUTHENTICATION ROUTES
 # ==================================================
 
+def login_error(wants_html):
+    if wants_html:
+        return render_template("login.html", error ="Invalid credentials"), 401
+    return jsonify({"error": "invalid credentials"}), 401
+
+
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method =="GET":
         return render_template("login.html")
+    wants_html = request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html"
     username = request.form.get('username')
     password = request.form.get('password')
 
     if not username or not password:
-        return jsonify({"error": "Login required"}), 401
+        return login_error(wants_html)
     safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
 
     if is_locked(username):
         app.logger.warning(f"Login blocked, account locked: {safe_name}")
-        return jsonify({"error": "invalid credentials"}), 401 
+        return login_error(wants_html)
     user_record = verify_login(USERS, username, password)
 
     if user_record:
         clear_failures(username)  # Clear failures on successful login
         session_id = create_session(username)
-        response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+        if wants_html:
+            response = redirect("/", code=303)
+        else:
+            response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
         response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
         app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
         return response
     else:
         record_failure(username)
         app.logger.warning(f"Login failed: {safe_name}")
-        return jsonify({"error": "invalid credentials"}), 401
+        return login_error(wants_html)
 
 
 @app.route('/logout', methods=['POST'])
