@@ -7,6 +7,7 @@ import logging
 import ssl
 import sqlite3
 import ipaddress
+import hmac
 
 from flask import (
     Flask,
@@ -24,7 +25,8 @@ from database import verify_database
 from sessions import (
     create_session,
     get_session,
-    destroy_session
+    destroy_session,
+    get_csrf_token
 )
 
 from users import (
@@ -114,6 +116,13 @@ def load_session():
         return jsonify({"error": "Unauthorized"}), 401
     g.username = username
     g.role = record["role"]  # Store the role in the global context for logging purposes
+    g.csrf_token = get_csrf_token(session_id)
+
+    if request.method == "POST":
+        sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
+        if not hmac.compare_digest(sent.encode(), g.csrf_token.encode()):
+            app.logger.warning(f"CRSF token rejected: {g.username} from {client_ip()}")
+            return jsonify({"error": "invalid csrf token"}), 403
 
 
 # Prevent caching of sensitive responses
@@ -158,7 +167,7 @@ def login():
         if wants_html:
             response = redirect("/", code=303)
         else:
-            response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+            response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"], "csrf_token": get_csrf_token(session_id)}), 200)
         response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
         app.logger.info(f"Login success: {safe_name} ({user_record['role']}) from {client_ip()}")
         return response
@@ -189,7 +198,7 @@ def logout():
 
 @app.route('/')
 def index():
-    return render_template('index.html', username=g.username, role=g.role)
+    return render_template('index.html', username=g.username, role=g.role, csrf_token=g.csrf_token)
 
 
 # ==================================================

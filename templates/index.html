@@ -18,6 +18,7 @@
     {% if role == "admin" %}
     <h2>Create a secret</h2>
     <form action="/create" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="create-name">Secret name:</label>
         <input type="text" id="create-name" name="name" required>
         <label for="create-value">Secret value:</label>
@@ -27,6 +28,7 @@
 
     <h2>Update a secret</h2>
     <form action="/update" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="update-name">Secret name:</label>
         <input type="text" id="update-name" name="name" required>
         <label for="update-value">Secret value:</label>
@@ -36,6 +38,7 @@
 
     <h2>Delete a secret</h2>
     <form action="/delete" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label for="delete-name">Secret name:</label>
         <input type="text" id="delete-name" name="name" required>
         <button type="submit">Delete</button>
@@ -43,6 +46,7 @@
     {% endif %}
 
        <form action="/logout" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit">Log out</button>
         </form>
 </body>
