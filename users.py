@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 
 USERNAME_RE = re.compile(r'^[a-zA-Z0-9_]{3,32}$')  # Alphanumeric, underscore, 3-32 chars
+SECRET_NAME_RE = re.compile(r'[a-zA-Z0-9_.-]{1,64}') 
 
 MIN_PASSWORD_LENGTH = 15
 
@@ -57,13 +58,25 @@ def verify_login(users, username, password):
 
     return record if record and password_ok else None
 
+def can_read(record, name):
+    if not isinstance(record, dict) or not isinstance(name, str):
+        return False
+    role = record.get("role")
+    if role == "admin":
+        return True
+    if role == "reader":
+        allowed = record.get("allowed")
+        if isinstance(allowed, list):
+            return name in allowed
+    return False
 
+        
 def _recent(username):
     now = time.time()
     with _failures_lock:
         times = [t for t in _failures.get(username, []) if now - t < LOCKOUT_WINDOW]
         if times:
-            _failures[username] = times
+            _failures[username] = times #
         else:
             _failures.pop(username, None)
     return times
