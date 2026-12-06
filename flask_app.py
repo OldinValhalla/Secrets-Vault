@@ -6,6 +6,7 @@ import os
 import logging
 import ssl
 import sqlite3
+import ipaddress
 
 from flask import (
     Flask,
@@ -91,6 +92,13 @@ except (OSError, ValueError):
 # 3. SECURITY MIDDLEWARE
 # ==================================================
 
+def client_ip():
+    raw = request.headers.get("X-Real-IP", "")
+    try:
+        return str(ipaddress.ip_address(raw))
+    except ValueError: 
+        return "unknown"
+
 @app.before_request
 def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
     if request.endpoint in ["login"]:
@@ -100,7 +108,7 @@ def load_session(): #let request through if request.endpoint is "index" or "logi
     username = get_session(session_id)
     record = USERS.get(username) if username else None
     if record is None:
-        app.logger.warning("Unauthorized request blocked")
+        app.logger.warning(f"Unauthorized request blocked from {client_ip()}")
         if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
             return redirect("/login")
         return jsonify({"error": "Unauthorized"}), 401
@@ -140,7 +148,7 @@ def login():
     safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
 
     if is_locked(username):
-        app.logger.warning(f"Login blocked, account locked: {safe_name}")
+        app.logger.warning(f"Login blocked, account locked: {safe_name} from {client_ip()}")
         return login_error(wants_html)
     user_record = verify_login(USERS, username, password)
 
@@ -152,11 +160,11 @@ def login():
         else:
             response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
         response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
-        app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
+        app.logger.info(f"Login success: {safe_name} ({user_record['role']}) from {client_ip()}")
         return response
     else:
         record_failure(username)
-        app.logger.warning(f"Login failed: {safe_name}")
+        app.logger.warning(f"Login failed: {safe_name} from {client_ip()}")
         return login_error(wants_html)
 
 
@@ -166,7 +174,7 @@ def logout():
     session_id = request.cookies.get('session_id')
     destroy_session(session_id)
     if wants_html:
-            response = redirect("/login", code=303)
+        response = redirect("/login", code=303)
     else:
         response = make_response(jsonify({"message": "Logged out"}), 200)
     response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
