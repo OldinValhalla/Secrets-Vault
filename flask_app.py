@@ -1,12 +1,41 @@
 import os
 import logging
-import ssl 
+import ssl
 import sqlite3
 import re
 
-from flask import Flask, render_template, request, jsonify
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    make_response,
+    g
+)
+
 from cryptography.fernet import InvalidToken
 from database import verify_database
+
+from sessions import (
+    create_session,
+    get_session,
+    destroy_session
+)
+
+from users import (
+    load_users,
+    verify_login,
+    is_locked,
+    can_read,
+    record_failure,
+    clear_failures,
+    USERS_PATH,
+    USERNAME_RE
+)
+
+SECURE_COOKIES = os.environ.get(
+    "SECURE_COOKIES", "1"
+) != "0"
 
 
 app = Flask(__name__)
@@ -77,13 +106,52 @@ def prevent_caching(response):
 
 
 
+@app.before_request
+def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
+    if request.endpoint in ["index", "login"]:
+        return  # Allow access to index and login without session
+
+    session_id = request.cookies.get("session_id")
+    username = get_session(session_id)
+    record = USERS.get(username) if username else None
+    if record is None:
+        app.logger.warning("Unauthorized request blocked")
+        return jsonify({"error": "Unauthorized"}), 401
+    g.username = username
+    g.role = record["role"]  # Store the role in the global context for logging purposes
+
+@app.route('/login', methods=['POST'])
+def login():
+    username = request.form.get('username')
+    password = request.form.get('password')
+
+    if not username or not password:
+        return jsonify({"error": "Login required"}), 401
+    safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
+
+    if is_locked(username):
+        app.logger.warning(f"Login blocked, account locked: {safe_name}")
+        return jsonify({"error": "invalid credentials"}), 401 
+    user_record = verify_login(USERS, username, password)
+
+    if user_record:
+        clear_failures(username)  # Clear failures on successful login
+        session_id = create_session(username)
+        response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+        response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
+        app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
+        return response
+    else:
+        record_failure(username)
+        app.logger.warning(f"Login failed: {safe_name}")
+        return jsonify({"error": "invalid credentials"}), 401
+
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# Using curl to make a command to immediately call a secret name from the db
-# Updated to distinguish missing secret and encryption failure.
-# TODO Still need to introduce auth: role and allowed checks before calling function as either ADMIN or READER. 
+# Retrieve a secret following authentication
+# and secret-specific authorisation.
 @app.route("/get/<name>", methods=["GET"])
 def get_secret(name):
 
@@ -92,13 +160,23 @@ def get_secret(name):
             "error": "Invalid secret name"
         }), 400
 
+    record = USERS[g.username]
+
+    if not can_read(record, name):
+        app.logger.warning(
+            f"Secret read denied: {g.username} -> {name}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
     try:
         value = store_get(name)
 
     except InvalidToken:
 
         app.logger.error(
-            "Secret decryption failed"
+            f"Secret decryption failed: {g.username} -> {name}"
         )
 
         return jsonify({
@@ -110,13 +188,14 @@ def get_secret(name):
             "error": "Secret not found"
         }), 404
 
-    app.logger.info("Secret retrieved")
+    app.logger.info(
+        f"Secret read: {g.username} -> {name}"
+    )
 
     return jsonify({
         "name": name,
         "value": value
     }), 200
-
 
 #/set_secret replaced to prevent this function from overwritting previously stored secrets. Now create only. 
 # TODO Still requires Auth to verify accounts are ADMIN before calling this function.
@@ -150,6 +229,14 @@ def create_secret():
         "status": "created"
     }), 201
 
+@app.route('/logout', methods=['POST'])
+def logout():
+    session_id = request.cookies.get('session_id')
+    destroy_session(session_id)
+    response = make_response(jsonify({"message": "Logged out"}), 200)
+    response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
+    app.logger.info(f"Logout: {g.username})")
+    return response
 
 # New function to allow previously stored secrets to be changed and updated
 # TODO till requires Auth to verify accounts are ADMIN before calling this function.

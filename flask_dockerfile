@@ -16,7 +16,7 @@ COPY secrets-vault/database.py /app/database.py
 
 COPY secrets-vault/schema.sql /app/schema.sql
 
-COPY users.py create_user.py /app/
+COPY users.py create_user.py sessions.py /app/
 
 RUN mkdir -p /app/logs
 

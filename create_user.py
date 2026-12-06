@@ -1,7 +1,7 @@
 import argparse
 import getpass
 import sys
-from users import load_users, save_users, USERS_PATH, USERNAME_RE, ROLES, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH
+from users import load_users, save_users, USERS_PATH, USERNAME_RE, SECRET_NAME_RE, ROLES, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH
 from werkzeug.security import generate_password_hash
 
 
@@ -11,20 +11,27 @@ def read_username_and_role():
     parser = argparse.ArgumentParser(description='Create a new user.')
     parser.add_argument('username', type=str, help='Username for the new user')
     parser.add_argument('role', type=str, choices=ROLES, help='Role for the new user (admin or reader)')
+    parser.add_argument('--allow', nargs='*', default=[], help='Secret names a reader may read')
     args = parser.parse_args()
-    return args.username, args.role
+    return args.username, args.role, args.allow
 
 #2. refuse if the username doesnt match USERNAME_RE or the role isnt in ROLES
 
-def validate_username_and_role(username, role):
+def validate_username_and_role(username, role, allowed):
     if not USERNAME_RE.fullmatch(username):
         print(f"Error: Username '{username}' is invalid. It must be between 3-32 characters long and can only contain alphanumeric characters, and underscores.")
         sys.exit(1)
     if role not in ROLES:
         print(f"Error: Role '{role}' is invalid. It must be one of {ROLES}.")
         sys.exit(1)
+    if role == "admin" and allowed:
+        print(f"Error: admins can read every secret, so --allow isn't used with them.")
+        sys.exit(1)
+    for name in allowed:
+        if not SECRET_NAME_RE.fullmatch(name):
+            print(f"Error: Secret name '{name}' is invalid.")
+            sys.exit(1)
 
-#3. load existing users, or start with {} if file doesnt exist yet
 
 def load_existing_users():
     try:
@@ -61,26 +68,25 @@ def get_and_validate_password():
 
 #7. hash it, add the record, save
 
-def create_user_record(users, username, role, password):
+def create_user_record(users, username, role, password, allowed):
     hashed_password = generate_password_hash(password)
     users[username] = {
         "role": role,
         "password_hash": hashed_password,
-        "allowed": []
+        "allowed": allowed
     }
     save_users(USERS_PATH, users)
     print(f"User '{username}' with role '{role}' created successfully.")
 
 
 def main():
-    username, role = read_username_and_role()
-    validate_username_and_role(username, role)
+    username, role, allowed = read_username_and_role()
+    validate_username_and_role(username, role, allowed)
     users = load_existing_users()
     check_username_exists(users, username)
     password = get_and_validate_password()
-    create_user_record(users, username, role, password)
-
-
+    create_user_record(users, username, role, password, allowed)
 
 if __name__ == "__main__":
     main()
+    
