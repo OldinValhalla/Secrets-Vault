@@ -81,7 +81,7 @@ def _recent(username):
             _failures.pop(username, None)
     return times
 
-def is_locked(username): #true if len(_recent(username)) >= MAX_FAILURES
+def is_locked(username)
     return len(_recent(username)) >= MAX_FAILURES
 
 
