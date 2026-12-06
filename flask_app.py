@@ -6,7 +6,6 @@ import os
 import logging
 import ssl
 import sqlite3
-import re
 
 from flask import (
     Flask,
@@ -35,7 +34,8 @@ from users import (
     record_failure,
     clear_failures,
     USERS_PATH,
-    USERNAME_RE
+    USERNAME_RE,
+    SECRET_NAME_RE
 )
 
 SECURE_COOKIES = os.environ.get(
@@ -189,18 +189,11 @@ def index():
 # ==================================================
 
 # Input validation
-# Very stuck here, allowed AI to generate what was needed.
 # Defines secret name len.limits
 def valid_secret_name(name):
     """Validate the supplied secret identifier."""
 
-    return (
-        isinstance(name, str)
-        and re.fullmatch(
-            r"[A-Za-z0-9_.-]{1,128}",
-            name
-        ) is not None
-    )
+    return isinstance(name, str) and SECRET_NAME_RE.fullmatch(name) is not None
 
 def valid_secret_value(value):
     """Validate the supplied secret value."""
