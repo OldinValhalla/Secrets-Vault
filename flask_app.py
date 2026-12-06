@@ -5,7 +5,7 @@ import ssl
 
 from flask import Flask, render_template, request, jsonify, make_response, g
 from sessions import create_session, get_session, destroy_session
-from users import load_users, verify_login, is_locked, record_failure, clear_failures, USERS_PATH, USERNAME_RE
+from users import load_users, verify_login, is_locked, can_read, record_failure, clear_failures, USERS_PATH, USERNAME_RE, SECRET_NAME_RE
 
 SECURE_COOKIES = os.environ.get("SECURE_COOKIES", "1") != "0"
 
@@ -72,12 +72,19 @@ def index():
     return render_template('index.html')
 
 # Using curl to make a command to immediately call a secret name from the db***
-#TODO - No auth/authorization on this at all yet - anyone who can reach it can read any secret
 @app.route('/get/<name>')
 def get_secret(name):
-    app.logger.info(f"Secret '{name}' retrieved")  # TODO - should record who retrieved it, not just what
-    return jsonify({"name": name, "value": store_get(name)})  # TODO - unknown names blow up with a 500 instead of a clean 404
-
+    if not SECRET_NAME_RE.fullmatch(name):
+        return jsonify({"error": "invalid name"}), 400
+    record = USERS[g.username]
+    if not can_read(record, name):
+        app.logger.warning(f"Secret read denied: {g.username} -> {name}")
+        return jsonify({"error": "forbidden"}), 403
+    value = store_get(name)
+    if value is None:
+        return jsonify({"error": "not found"}), 404
+    app.logger.info(f"Secret read: {g.username} -> {name}")
+    return jsonify({"name": name, "value": value})
 
 #TODO - Also needs auth before this goes anywhere near real use
 @app.route('/set', methods=['POST'])
