@@ -10,7 +10,11 @@ COPY templates /app/templates
 
 COPY flask_app.py /app/app.py
 
-COPY secret_store.py /app/secret_store.py
+COPY secrets-vault/secret_store.py /app/secret_store.py
+
+COPY secrets-vault/database.py /app/database.py
+
+COPY secrets-vault/schema.sql /app/schema.sql
 
 COPY users.py create_user.py sessions.py /app/
 
