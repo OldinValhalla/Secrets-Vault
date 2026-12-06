@@ -151,7 +151,7 @@ def logout():
     destroy_session(session_id)
     response = make_response(jsonify({"message": "Logged out"}), 200)
     response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
-    app.logger.info(f"Logout: {g.username})")
+    app.logger.info(f"Logout: {g.username}")
     return response
 
 
@@ -227,7 +227,7 @@ def create_secret():
             "error": "Secret already exists"
         }), 409
 
-    app.logger.info("Secret created")
+    app.logger.info(f"Secret created: {g.username} -> {name}")
 
     return jsonify({
         "status": "created"
@@ -316,7 +316,7 @@ def update_secret():
             "error": "Secret not found"
         }), 404
 
-    app.logger.info("Secret updated")
+    app.logger.info(f"Secret updated: {g.username} -> {name}")
 
     return jsonify({
         "status": "updated"
@@ -349,7 +349,7 @@ def delete_secret():
             "error": "Secret not found"
         }), 404
 
-    app.logger.info("Secret deleted")
+    app.logger.info(f"Secret deleted: {g.username} -> {name}")
 
     return jsonify({
         "status": "deleted"
