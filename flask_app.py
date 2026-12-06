@@ -285,7 +285,6 @@ def get_secret(name):
 
 # Update secret
 # New function to allow previously stored secrets to be changed and updated
-# TODO till requires Auth to verify accounts are ADMIN before calling this function.
 @app.route("/update", methods=["POST"])
 def update_secret():
 
