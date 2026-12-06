@@ -1,0 +1,408 @@
+# ==================================================
+# 1. IMPORTS AND APPLICATION CONFIGURATION
+# ==================================================
+
+import os
+import logging
+import ssl
+import sqlite3
+import re
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    jsonify,
+    make_response,
+    g
+)
+
+from cryptography.fernet import InvalidToken
+from database import verify_database
+
+from sessions import (
+    create_session,
+    get_session,
+    destroy_session
+)
+
+from users import (
+    load_users,
+    verify_login,
+    is_locked,
+    can_read,
+    record_failure,
+    clear_failures,
+    USERS_PATH,
+    USERNAME_RE
+)
+
+SECURE_COOKIES = os.environ.get(
+    "SECURE_COOKIES", "1"
+) != "0"
+
+
+app = Flask(__name__)
+
+
+#TODO - Need to check what the logging requirements for the STIG are
+logging.basicConfig(level=logging.DEBUG,
+                    format='%(asctime)s %(levelname)s %(name)s %(threadName)s : %(message)s',
+                    handlers=[
+                        logging.FileHandler("/app/logs/flask_app.log"),
+                        logging.StreamHandler()
+                    ])
+
+
+from secret_store import (
+    store_create,
+    store_get,
+    store_update,
+    store_delete
+)
+
+
+# ==================================================
+# 2. STARTUP VERIFICATION
+# ==================================================
+
+# Rather than silently creating a new table if SQL table does not exist and presenting user with an empty db. 
+# Instead, fail if not correctly loaded from sqlite.
+try:
+    verify_database()
+except sqlite3.Error:
+    app.logger.exception(
+        "Database verification failed during startup"
+    )
+    raise
+
+# Load provisioned user accounts at startup
+try:
+    USERS = load_users(USERS_PATH)
+except (OSError, ValueError):
+    app.logger.exception(
+        "User account loading failed during startup"
+    )
+    raise
+
+
+# ==================================================
+# 3. SECURITY MIDDLEWARE
+# ==================================================
+
+@app.before_request
+def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
+    if request.endpoint in ["index", "login"]:
+        return  # Allow access to index and login without session
+
+    session_id = request.cookies.get("session_id")
+    username = get_session(session_id)
+    record = USERS.get(username) if username else None
+    if record is None:
+        app.logger.warning("Unauthorized request blocked")
+        return jsonify({"error": "Unauthorized"}), 401
+    g.username = username
+    g.role = record["role"]  # Store the role in the global context for logging purposes
+
+
+# Prevent caching of sensitive responses
+@app.after_request
+def prevent_caching(response):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+
+# ==================================================
+# 4. AUTHENTICATION ROUTES
+# ==================================================
+
+@app.route('/login', methods=['POST'])
+def login():
+    username = request.form.get('username')
+    password = request.form.get('password')
+
+    if not username or not password:
+        return jsonify({"error": "Login required"}), 401
+    safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
+
+    if is_locked(username):
+        app.logger.warning(f"Login blocked, account locked: {safe_name}")
+        return jsonify({"error": "invalid credentials"}), 401 
+    user_record = verify_login(USERS, username, password)
+
+    if user_record:
+        clear_failures(username)  # Clear failures on successful login
+        session_id = create_session(username)
+        response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+        response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
+        app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
+        return response
+    else:
+        record_failure(username)
+        app.logger.warning(f"Login failed: {safe_name}")
+        return jsonify({"error": "invalid credentials"}), 401
+
+
+@app.route('/logout', methods=['POST'])
+def logout():
+    session_id = request.cookies.get('session_id')
+    destroy_session(session_id)
+    response = make_response(jsonify({"message": "Logged out"}), 200)
+    response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
+    app.logger.info(f"Logout: {g.username})")
+    return response
+
+
+# ==================================================
+# 5. FRONTEND ROUTES
+# ==================================================
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+
+# ==================================================
+# 6. SECRET MANAGEMENT
+# ==================================================
+
+# Input validation
+# Very stuck here, allowed AI to generate what was needed.
+# Defines secret name len.limits
+def valid_secret_name(name):
+    """Validate the supplied secret identifier."""
+
+    return (
+        isinstance(name, str)
+        and re.fullmatch(
+            r"[A-Za-z0-9_.-]{1,128}",
+            name
+        ) is not None
+    )
+
+def valid_secret_value(value):
+    """Validate the supplied secret value."""
+
+    return (
+        isinstance(value, str)
+        and 1 <= len(value.encode("utf-8")) <= 8192
+    )
+
+
+# Create secret
+#/set_secret replaced to prevent this function from overwritting previously stored secrets. Now create only. 
+@app.route("/create", methods=["POST"])
+def create_secret():
+
+    #Auth Account for creating
+    if g.role != "admin":
+        app.logger.warning(
+            f"Secret creation denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
+
+    name = request.form.get("name")
+    value = request.form.get("value")
+
+    if not valid_secret_name(name):
+        return jsonify({
+            "error": "Invalid secret name"
+        }), 400
+
+    if not valid_secret_value(value):
+        return jsonify({
+            "error": "Invalid secret value"
+        }), 400
+
+    try:
+        store_create(name, value)
+
+    except sqlite3.IntegrityError:
+        return jsonify({
+            "error": "Secret already exists"
+        }), 409
+
+    app.logger.info("Secret created")
+
+    return jsonify({
+        "status": "created"
+    }), 201
+
+
+# Read secret
+# Retrieve a secret following authentication
+# and secret-specific authorisation.
+@app.route("/get/<name>", methods=["GET"])
+def get_secret(name):
+
+    if not valid_secret_name(name):
+        return jsonify({
+            "error": "Invalid secret name"
+        }), 400
+
+    record = USERS[g.username]
+
+    if not can_read(record, name):
+        app.logger.warning(
+            f"Secret read denied: {g.username} -> {name}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
+    try:
+        value = store_get(name)
+
+    except InvalidToken:
+
+        app.logger.error(
+            f"Secret decryption failed: {g.username} -> {name}"
+        )
+
+        return jsonify({
+            "error": "Unable to decrypt secret"
+        }), 500
+
+    if value is None:
+        return jsonify({
+            "error": "Secret not found"
+        }), 404
+
+    app.logger.info(
+        f"Secret read: {g.username} -> {name}"
+    )
+
+    return jsonify({
+        "name": name,
+        "value": value
+    }), 200
+
+
+# Update secret
+# New function to allow previously stored secrets to be changed and updated
+# TODO till requires Auth to verify accounts are ADMIN before calling this function.
+@app.route("/update", methods=["POST"])
+def update_secret():
+
+    #Auth Account for creating
+    if g.role != "admin":
+        app.logger.warning(
+            f"Secret update denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
+    name = request.form.get("name")
+    value = request.form.get("value")
+
+    if not valid_secret_name(name):
+        return jsonify({
+            "error": "Invalid secret name"
+        }), 400
+
+    if not valid_secret_value(value):
+        return jsonify({
+            "error": "Invalid secret value"
+        }), 400
+
+    if not store_update(name, value):
+        return jsonify({
+            "error": "Secret not found"
+        }), 404
+
+    app.logger.info("Secret updated")
+
+    return jsonify({
+        "status": "updated"
+    }), 200
+
+
+# Delete secret
+# function to allow deletion of stored secrets
+@app.route("/delete", methods=["POST"])
+def delete_secret():
+
+    #Auth Account for creating
+    if g.role != "admin":
+        app.logger.warning(
+            f"Secret deletion denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
+    name = request.form.get("name")
+
+    if not valid_secret_name(name):
+        return jsonify({
+            "error": "Invalid secret name"
+        }), 400
+
+    if not store_delete(name):
+        return jsonify({
+            "error": "Secret not found"
+        }), 404
+
+    app.logger.info("Secret deleted")
+
+    return jsonify({
+        "status": "deleted"
+    }), 200
+
+
+# ==================================================
+# 7. ERROR HANDLING
+# ==================================================
+
+# Prevent raw database exceptions from being returned to users
+# TODO Review later for merging with LOGGING and IDENTITY of and AUTHENTICATED USER. 
+@app.errorhandler(sqlite3.Error)
+def handle_database_error(error):
+
+    app.logger.error(
+        "Database operation failed: %s",
+        type(error).__name__
+    )
+
+    return jsonify({
+        "error": "Storage operation failed"
+    }), 500
+
+
+# ==================================================
+# 8. TLS AND APPLICATION EXECUTION
+# ==================================================
+
+#TLS
+# Changed from starting the flask development server in HTTP; to encorporate Flask Certs for TLS.
+if __name__ == '__main__':
+
+    tls_context = ssl.SSLContext(
+        ssl.PROTOCOL_TLS_SERVER
+    )
+
+    tls_context.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls_context.maximum_version = ssl.TLSVersion.TLSv1_3
+
+    tls_context.set_ciphers(
+        "ECDHE-RSA-AES256-GCM-SHA384:"
+        "ECDHE-RSA-AES128-GCM-SHA256"
+    )
+
+    tls_context.load_cert_chain(
+        certfile="/app/certs/flask.crt",
+        keyfile="/app/certs/flask.key"
+    )
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        ssl_context=tls_context,
+        debug=False
+    )

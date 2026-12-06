@@ -68,6 +68,14 @@ except sqlite3.Error:
     )
     raise
 
+# Load provisioned user accounts at startup
+try:
+    USERS = load_users(USERS_PATH)
+except (OSError, ValueError):
+    app.logger.exception(
+        "User account loading failed during startup"
+    )
+    raise
 
 # Very stuck here, allowed AI to generate what was needed.
 # Defines secret name len.limits
@@ -98,12 +106,6 @@ def prevent_caching(response):
     response.headers["Cache-Control"] = "no-store"
 
     return response
-
-
-
-
-
-
 
 
 @app.before_request
@@ -197,10 +199,20 @@ def get_secret(name):
         "value": value
     }), 200
 
+
 #/set_secret replaced to prevent this function from overwritting previously stored secrets. Now create only. 
-# TODO Still requires Auth to verify accounts are ADMIN before calling this function.
 @app.route("/create", methods=["POST"])
 def create_secret():
+
+    #Auth Account for creating
+        if g.role != "admin":
+        app.logger.warning(
+            f"Secret update denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
+
 
     name = request.form.get("name")
     value = request.form.get("value")
@@ -229,6 +241,7 @@ def create_secret():
         "status": "created"
     }), 201
 
+
 @app.route('/logout', methods=['POST'])
 def logout():
     session_id = request.cookies.get('session_id')
@@ -238,10 +251,20 @@ def logout():
     app.logger.info(f"Logout: {g.username})")
     return response
 
+
 # New function to allow previously stored secrets to be changed and updated
 # TODO till requires Auth to verify accounts are ADMIN before calling this function.
 @app.route("/update", methods=["POST"])
 def update_secret():
+
+        #Auth Account for creating
+        if g.role != "admin":
+        app.logger.warning(
+            f"Secret update denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
 
     name = request.form.get("name")
     value = request.form.get("value")
@@ -269,9 +292,17 @@ def update_secret():
 
 
 # function to allow deletion of stored secrets
-# TODO Still requires Auth to verify accounts are ADMIN before calling this function.
 @app.route("/delete", methods=["POST"])
 def delete_secret():
+
+        #Auth Account for creating
+        if g.role != "admin":
+        app.logger.warning(
+            f"Secret update denied: {g.username}"
+        )
+        return jsonify({
+            "error": "forbidden"
+        }), 403
 
     name = request.form.get("name")
 
