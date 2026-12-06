@@ -162,9 +162,13 @@ def login():
 
 @app.route('/logout', methods=['POST'])
 def logout():
+    wants_html = request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html"
     session_id = request.cookies.get('session_id')
     destroy_session(session_id)
-    response = make_response(jsonify({"message": "Logged out"}), 200)
+    if wants_html:
+            response = redirect("/login", code=303)
+    else:
+        response = make_response(jsonify({"message": "Logged out"}), 200)
     response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
     app.logger.info(f"Logout: {g.username}")
     return response
