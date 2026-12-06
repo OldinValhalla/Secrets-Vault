@@ -8,5 +8,5 @@ __pycache__/
 logs/*.log
 logs/*.logs
 users.json
-
+cookies.txt
 45d5f3eca0784566a70279adae65252beab533a1
