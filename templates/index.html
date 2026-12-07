@@ -6,35 +6,48 @@
     <title>Secrets Vault</title>
 </head>
 <body>
+    <h1>Logged in as {{ username }} ({{ role }})</h1>
 
-    <h2>Look Up a Secret</h2>
-    <form action="/get" method="GET" onsubmit="this.action='/get/'+document.getElementById('name').value; ">
-        <div>
-            <label for="name">Secret Name:</label><br>
-            <input type="text" id="name" name="name" required>
-        </div>
-        <br>
-        <div>
-            <input type="submit" value="Look Up">
-        </div>
+    <h2>Look up a secret</h2>
+    <form action="/lookup" method="GET">
+        <label for="lookup-name">Secret name:</label>
+        <input type="text" id="lookup-name" name="name" required>
+        <button type="submit">Look up</button>
     </form>
 
-    <h2>Store a Secret</h2>
-    <form action="/set" method="POST">
-        <div>
-            <label for="set_name">Secret Name:</label><br>
-            <input type="text" id="set_name" name="name" required>
-        </div>
-        <br>
-        <div>
-            <label for="set_value">Secret Value:</label><br>
-            <input type="text" id="set_value" name="value" required>
-        </div>
-        <br>
-        <div>
-            <input type="submit" value="Store Secret">
-        </div>
+    {% if role == "admin" %}
+    <h2>Create a secret</h2>
+    <form action="/create" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="create-name">Secret name:</label>
+        <input type="text" id="create-name" name="name" required>
+        <label for="create-value">Secret value:</label>
+        <input type="password" id="create-value" name="value" required>
+        <button type="submit">Create</button>
     </form>
 
+    <h2>Update a secret</h2>
+    <form action="/update" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="update-name">Secret name:</label>
+        <input type="text" id="update-name" name="name" required>
+        <label for="update-value">Secret value:</label>
+        <input type="password" id="update-value" name="value" required>
+        <button type="submit">Update</button>
+    </form>
+
+    <h2>Delete a secret</h2>
+    <form action="/delete" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="delete-name">Secret name:</label>
+        <input type="text" id="delete-name" name="name" required>
+        <button type="submit">Delete</button>
+    </form>
+    {% endif %}
+
+       <form action="/logout" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Log out</button>
+        </form>
 </body>
 </html>

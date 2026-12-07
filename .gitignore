@@ -22,3 +22,6 @@ logs/
 __pycache__/
 *.pyc
 .venv/
+jar_*.txt
+old_jar.txt
+cookies.txt
