@@ -16,7 +16,8 @@ from flask import (
     jsonify,
     make_response,
     g,
-    redirect
+    redirect,
+    has_request_context
 )
 
 from cryptography.fernet import InvalidToken
@@ -48,15 +49,26 @@ SECURE_COOKIES = os.environ.get(
 
 app = Flask(__name__)
 
+class AuditContextFilter(logging.Filter):
+    def filter(self, record):
+        if has_request_context():
+            record.user = g.get("username", "-")
+            record.ip = client_ip()
+        else:
+            record.user = "-"
+            record.ip = "-"
+        return True
 
-#Audit logging: who, what, when, from where (see log lines below)
-logging.basicConfig(level=logging.INFO,
-                    format='%(asctime)s %(levelname)s %(name)s %(threadName)s : %(message)s',
-                    handlers=[
-                        logging.FileHandler("/app/logs/flask_app.log"),
-                        logging.StreamHandler()
-                    ])
+file_handler = logging.FileHandler("/app/logs/flask_app.log")
+stream_handler = logging.StreamHandler()
+for handler in (file_handler, stream_handler):
+    handler.addFilter(AuditContextFilter())
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s %(levelname)s %(name)s user=%(user)s ip=%(ip)s : %(message)s',
+    handlers=[file_handler, stream_handler],
+)
 
 from secret_store import (
     store_create,
