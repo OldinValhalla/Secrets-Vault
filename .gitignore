@@ -2,6 +2,9 @@
 *.key
 certs/
 runtime_secrets/
+*.pem
+*.p12
+*.pfx
 
 # Local application data
 data/
@@ -25,3 +28,15 @@ __pycache__/
 jar_*.txt
 old_jar.txt
 cookies.txt
+
+# Ansible runtime files
+*.retry
+.vault_pass
+.vault_password
+
+# Python testing
+.pytest_cache/
+
+# Temporary and backup files
+*.bak
+*.tmp
