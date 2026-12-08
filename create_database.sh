@@ -2,7 +2,7 @@
 
 set -e
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 
 docker compose run --rm --no-deps -T flask python - <<'PY'
 import os
