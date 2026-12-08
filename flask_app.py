@@ -6,7 +6,8 @@ import os
 import logging
 import ssl
 import sqlite3
-import re
+import ipaddress
+import hmac
 
 from flask import (
     Flask,
@@ -14,7 +15,8 @@ from flask import (
     request,
     jsonify,
     make_response,
-    g
+    g,
+    redirect
 )
 
 from cryptography.fernet import InvalidToken
@@ -23,7 +25,8 @@ from database import verify_database
 from sessions import (
     create_session,
     get_session,
-    destroy_session
+    destroy_session,
+    get_csrf_token
 )
 
 from users import (
@@ -34,7 +37,8 @@ from users import (
     record_failure,
     clear_failures,
     USERS_PATH,
-    USERNAME_RE
+    USERNAME_RE,
+    SECRET_NAME_RE
 )
 
 SECURE_COOKIES = os.environ.get(
@@ -45,8 +49,8 @@ SECURE_COOKIES = os.environ.get(
 app = Flask(__name__)
 
 
-#TODO - Need to check what the logging requirements for the STIG are
-logging.basicConfig(level=logging.DEBUG,
+#Audit logging: who, what, when, from where (see log lines below)
+logging.basicConfig(level=logging.INFO,
                     format='%(asctime)s %(levelname)s %(name)s %(threadName)s : %(message)s',
                     handlers=[
                         logging.FileHandler("/app/logs/flask_app.log"),
@@ -90,19 +94,35 @@ except (OSError, ValueError):
 # 3. SECURITY MIDDLEWARE
 # ==================================================
 
-@app.before_request
-def load_session(): #let request through if request.endpoint is "index" or "login". read the cookie with request.cookies.get("session_id"). call get_session(...) on it, which returns the username or none. if none, return 401. if username, set g.username = username and let request through.
-    if request.endpoint in ["index", "login"]:
+def client_ip():
+    raw = request.headers.get("X-Real-IP", "")
+    try:
+        return str(ipaddress.ip_address(raw))
+    except ValueError: 
+        return "unknown"
+
+@app.before_request #every route except /login requires a valid session
+def load_session(): 
+    if request.endpoint in ["login"]:
         return  # Allow access to index and login without session
 
     session_id = request.cookies.get("session_id")
     username = get_session(session_id)
     record = USERS.get(username) if username else None
     if record is None:
-        app.logger.warning("Unauthorized request blocked")
+        app.logger.warning(f"Unauthorized request blocked from {client_ip()}")
+        if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
+            return redirect("/login")
         return jsonify({"error": "Unauthorized"}), 401
     g.username = username
     g.role = record["role"]  # Store the role in the global context for logging purposes
+    g.csrf_token = get_csrf_token(session_id)
+
+    if request.method == "POST":
+        sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
+        if not hmac.compare_digest(sent.encode(), g.csrf_token.encode()):
+            app.logger.warning(f"CRSF token rejected: {g.username} from {client_ip()}")
+            return jsonify({"error": "invalid csrf token"}), 403
 
 
 # Prevent caching of sensitive responses
@@ -118,40 +138,56 @@ def prevent_caching(response):
 # 4. AUTHENTICATION ROUTES
 # ==================================================
 
-@app.route('/login', methods=['POST'])
+def login_error(wants_html):
+    if wants_html:
+        return render_template("login.html", error ="Invalid credentials"), 401
+    return jsonify({"error": "invalid credentials"}), 401
+
+
+@app.route('/login', methods=['GET','POST'])
 def login():
+    if request.method =="GET":
+        return render_template("login.html")
+    wants_html = request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html"
     username = request.form.get('username')
     password = request.form.get('password')
 
     if not username or not password:
-        return jsonify({"error": "Login required"}), 401
+        return login_error(wants_html)
     safe_name = username if USERNAME_RE.fullmatch(username) else "invalid"
 
     if is_locked(username):
-        app.logger.warning(f"Login blocked, account locked: {safe_name}")
-        return jsonify({"error": "invalid credentials"}), 401 
+        app.logger.warning(f"Login blocked, account locked: {safe_name} from {client_ip()}")
+        return login_error(wants_html)
     user_record = verify_login(USERS, username, password)
 
     if user_record:
         clear_failures(username)  # Clear failures on successful login
         session_id = create_session(username)
-        response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"]}), 200)
+        if wants_html:
+            response = redirect("/", code=303)
+        else:
+            response = make_response(jsonify({"message": f"Welcome {username}!", "role": user_record["role"], "csrf_token": get_csrf_token(session_id)}), 200)
         response.set_cookie('session_id', session_id, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
-        app.logger.info(f"Login success: {safe_name} ({user_record['role']})")
+        app.logger.info(f"Login success: {safe_name} ({user_record['role']}) from {client_ip()}")
         return response
     else:
         record_failure(username)
-        app.logger.warning(f"Login failed: {safe_name}")
-        return jsonify({"error": "invalid credentials"}), 401
+        app.logger.warning(f"Login failed: {safe_name} from {client_ip()}")
+        return login_error(wants_html)
 
 
 @app.route('/logout', methods=['POST'])
 def logout():
+    wants_html = request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html"
     session_id = request.cookies.get('session_id')
     destroy_session(session_id)
-    response = make_response(jsonify({"message": "Logged out"}), 200)
+    if wants_html:
+        response = redirect("/login", code=303)
+    else:
+        response = make_response(jsonify({"message": "Logged out"}), 200)
     response.set_cookie('session_id', '', expires=0, httponly=True, secure=SECURE_COOKIES, samesite='Strict')
-    app.logger.info(f"Logout: {g.username})")
+    app.logger.info(f"Logout: {g.username}")
     return response
 
 
@@ -159,9 +195,10 @@ def logout():
 # 5. FRONTEND ROUTES
 # ==================================================
 
+
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', username=g.username, role=g.role, csrf_token=g.csrf_token)
 
 
 # ==================================================
@@ -169,18 +206,11 @@ def index():
 # ==================================================
 
 # Input validation
-# Very stuck here, allowed AI to generate what was needed.
 # Defines secret name len.limits
 def valid_secret_name(name):
     """Validate the supplied secret identifier."""
 
-    return (
-        isinstance(name, str)
-        and re.fullmatch(
-            r"[A-Za-z0-9_.-]{1,128}",
-            name
-        ) is not None
-    )
+    return isinstance(name, str) and SECRET_NAME_RE.fullmatch(name) is not None
 
 def valid_secret_value(value):
     """Validate the supplied secret value."""
@@ -227,11 +257,19 @@ def create_secret():
             "error": "Secret already exists"
         }), 409
 
-    app.logger.info("Secret created")
+    app.logger.info(f"Secret created: {g.username} -> {name}")
 
     return jsonify({
         "status": "created"
     }), 201
+
+#lookup secret for html
+@app.route("/lookup", methods=["GET"])
+def lookup_secret():
+    name =request.args.get("name")
+    if not valid_secret_name(name):
+        return jsonify({"error": "invalid secret name"}), 400
+    return redirect(f"/get/{name}", code=303)
 
 
 # Read secret
@@ -315,7 +353,7 @@ def update_secret():
             "error": "Secret not found"
         }), 404
 
-    app.logger.info("Secret updated")
+    app.logger.info(f"Secret updated: {g.username} -> {name}")
 
     return jsonify({
         "status": "updated"
@@ -348,7 +386,7 @@ def delete_secret():
             "error": "Secret not found"
         }), 404
 
-    app.logger.info("Secret deleted")
+    app.logger.info(f"Secret deleted: {g.username} -> {name}")
 
     return jsonify({
         "status": "deleted"
@@ -360,7 +398,6 @@ def delete_secret():
 # ==================================================
 
 # Prevent raw database exceptions from being returned to users
-# TODO Review later for merging with LOGGING and IDENTITY of and AUTHENTICATED USER. 
 @app.errorhandler(sqlite3.Error)
 def handle_database_error(error):
 
