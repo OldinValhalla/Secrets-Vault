@@ -1,4 +1,10 @@
 
+# The purpose is to allow Ansible to generate Docker Compose configurations based on predefined variables, 
+# rather than requiring someone to manually configure Docker Compose for each deployment.
+
+# Ansible is the automation engine. Jinja2 is the mechanism it uses to generate configuration files dynamically.
+
+
 services:
   flask:
     build:

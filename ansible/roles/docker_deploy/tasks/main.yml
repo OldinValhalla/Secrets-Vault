@@ -1,0 +1,45 @@
+
+- name: Generate Docker Compose configuration
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ compose_file }}"
+    mode: "0644"
+
+- name: Generate TLS certificates
+  ansible.builtin.command:
+    cmd: ./generate-certs.sh
+    chdir: "{{ project_root }}"
+
+- name: Generate or retain master encryption key
+  ansible.builtin.command:
+    cmd: ./generate-master-key.sh
+    chdir: "{{ project_root }}"
+  register: master_key_result
+  changed_when: "'Master encryption key generated.' in master_key_result.stdout"
+
+# Database
+- name: Build Docker images
+  ansible.builtin.command:
+    cmd: docker compose build
+    chdir: "{{ project_root }}"
+
+- name: Initialise or verify SQLite database
+  ansible.builtin.command:
+    cmd: ./create_database.sh
+    chdir: "{{ project_root }}"
+  register: database_result
+  changed_when: "'Database provisioned successfully.' in database_result.stdout"
+
+# Docker
+- name: Verify application startup dependencies
+  ansible.builtin.command:
+    cmd: ./startup_dependency_checks.sh
+    chdir: "{{ project_root }}"
+  changed_when: false
+  register: dependency_result
+
+# Automate container running
+- name: Start secrets vault containers
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ project_root }}"

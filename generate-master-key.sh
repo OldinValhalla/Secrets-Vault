@@ -8,6 +8,21 @@ cd "$(dirname "$0")"
 
 umask 077
 
+# Check Docker is accessible
+docker info > /dev/null
+
+# Resolve the configured Docker Compose volume name
+volume_name=$(docker compose config --format json | jq -er '.volumes.vault_data.name')
+
+# Prevent key regeneration when persistent data may exist
+if [[ ! -f runtime_secrets/master.key ]]; then
+    if docker volume inspect "$volume_name" > /dev/null 2>&1; then
+        echo "ERROR: Persistent volume exists but master key is missing." >&2
+        echo "Restore the original master key before continuing." >&2
+        exit 1
+    fi
+fi
+
 mkdir -p runtime_secrets
 chmod 700 runtime_secrets
 
