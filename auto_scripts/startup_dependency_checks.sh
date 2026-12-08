@@ -2,7 +2,7 @@
 
 set -e
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # "Master key existence Check:"
 docker compose run --rm --no-deps flask python -c 'import secret_store; print("PASS: Master key loaded")'

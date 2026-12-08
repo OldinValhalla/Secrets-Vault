@@ -1,12 +1,12 @@
 # For first time creation and login:
-./generate-certs.sh
+./auto_scripts/generate-certs.sh
 
-./generate-master-key.sh
+./auto_scripts/generate-master-key.sh
 
 docker compose build
 
-./create_database.sh
+./auto_scripts/create_database.sh
 
-./create_account.sh testadmin admin
+./auto_scripts/create_account.sh testadmin admin
 
 docker compose up -d

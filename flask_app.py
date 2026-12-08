@@ -208,13 +208,9 @@ def index():
 # Input validation
 # Defines secret name len.limits
 def valid_secret_name(name):
-    """Validate the supplied secret identifier."""
-
     return isinstance(name, str) and SECRET_NAME_RE.fullmatch(name) is not None
 
 def valid_secret_value(value):
-    """Validate the supplied secret value."""
-
     return (
         isinstance(value, str)
         and 1 <= len(value.encode("utf-8")) <= 8192

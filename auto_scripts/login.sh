@@ -2,7 +2,7 @@
 
 set -e
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 read -rp "Username: " USERNAME
 read -rsp "Password: " PASSWORD
