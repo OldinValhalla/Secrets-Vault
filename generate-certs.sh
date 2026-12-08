@@ -8,6 +8,18 @@ umask 077
 
 mkdir -p certs/nginx certs/flask
 
+# Reject incomplete certificate pairs
+for service in nginx flask; do
+    cert="certs/$service/$service.crt"
+    key="certs/$service/$service.key"
+
+    if [[ -f "$cert" && ! -f "$key" ]] ||
+       [[ ! -f "$cert" && -f "$key" ]]; then
+        echo "ERROR: Incomplete TLS certificate pair for $service" >&2
+        exit 1
+    fi
+done
+
 # Generate Nginx certificate
 if [[ ! -f certs/nginx/nginx.crt || ! -f certs/nginx/nginx.key ]]; then
 

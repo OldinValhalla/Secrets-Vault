@@ -1,0 +1,20 @@
+
+# Project location
+project_root: "{{ playbook_dir | dirname }}"
+
+# Docker Compose configuration
+compose_file: "{{ project_root }}/docker-compose.yml"
+
+# Network configuration
+https_port: 443
+flask_port: 5000
+
+# Persistent storage
+data_volume: vault_data
+
+# Runtime directories
+certs_dir: "{{ project_root }}/certs"
+secrets_dir: "{{ project_root }}/runtime_secrets"
+logs_dir: "{{ project_root }}/logs"
+
+# This is an example of portability as IaC; allowing cloning of the repository into a completely different directory on another machine, without needing to rewrite the ansible configurations

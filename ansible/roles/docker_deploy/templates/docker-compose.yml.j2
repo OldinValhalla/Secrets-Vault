@@ -1,0 +1,45 @@
+
+# The purpose is to allow Ansible to generate Docker Compose configurations based on predefined variables, 
+# rather than requiring someone to manually configure Docker Compose for each deployment.
+
+# Ansible is the automation engine. Jinja2 is the mechanism it uses to generate configuration files dynamically.
+
+
+services:
+  flask:
+    build:
+      context: .
+      dockerfile: flask_dockerfile
+    volumes:
+      - ./logs:/app/logs
+      - vault_data:/app/data
+      - ./certs/flask/flask.crt:/app/certs/flask.crt:ro
+      - ./certs/flask/flask.key:/app/certs/flask.key:ro
+
+      # Master encryption key
+      - type: bind
+        source: ./runtime_secrets/master.key
+        target: /run/secrets/master_key
+        read_only: true
+        bind:
+          create_host_path: false
+          
+    expose:
+      - "5000"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx_dockerfile
+
+    volumes:
+      - ./certs/nginx/nginx.crt:/etc/nginx/certs/nginx.crt:ro
+      - ./certs/nginx/nginx.key:/etc/nginx/certs/nginx.key:ro
+      - ./certs/flask/flask.crt:/etc/nginx/certs/flask.crt:ro
+    ports:
+      - "{{ https_port }}:443"
+    depends_on:
+      - flask
+
+volumes:
+  vault_data:

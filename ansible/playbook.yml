@@ -1,0 +1,14 @@
+# defines which machines and roles ansibvle with excecute against
+
+
+- name: Deploy secrets vault
+  hosts: localhost
+  connection: local
+  become: false
+
+  # ansible vault to safely store (not in plain text) the administrator account and password for automatic generation. 
+  # vars_files:
+    #- vars/vault.yml
+
+  roles:
+    - docker_deploy
