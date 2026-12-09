@@ -230,11 +230,11 @@ def valid_secret_value(value):
 
 
 # Create secret
-#/set_secret replaced to prevent this function from overwritting previously stored secrets. Now create only. 
+# Create only, preventing overwriting existing secrets.
 @app.route("/create", methods=["POST"])
 def create_secret():
 
-    #Auth Account for creating
+    # Auth Account for creating
     if g.role != "admin":
         app.logger.warning(
             f"Secret creation denied: {g.username}"
@@ -242,7 +242,6 @@ def create_secret():
         return jsonify({
             "error": "forbidden"
         }), 403
-
 
     name = request.form.get("name")
     value = request.form.get("value")
@@ -267,6 +266,18 @@ def create_secret():
 
     app.logger.info(f"Secret created: {g.username} -> {name}")
 
+    # Display successful creation in the browser
+    if request.accept_mimetypes.best_match(
+        ["application/json", "text/html"]
+    ) == "text/html":
+        return render_template(
+            "result.html",
+            operation="Create Secret",
+            message="Secret successfully created.",
+            name=name
+        ), 201
+
+    # Retain JSON response for API requests
     return jsonify({
         "status": "created"
     }), 201
@@ -315,6 +326,14 @@ def get_secret(name):
         }), 500
 
     if value is None:
+        if request.accept_mimetypes.best_match(
+            ["application/json", "text/html"]
+        ) == "text/html":
+            return render_template(
+                "error.html",
+                message="Secret not found."
+            ), 404
+
         return jsonify({
             "error": "Secret not found"
         }), 404
@@ -323,6 +342,18 @@ def get_secret(name):
         f"Secret read: {g.username} -> {name}"
     )
 
+    # Display retrieved secret in the browser
+    if request.accept_mimetypes.best_match(
+        ["application/json", "text/html"]
+    ) == "text/html":
+
+        return render_template(
+            "secret.html",
+            name=name,
+            value=value
+        ), 200
+
+    # Retain JSON response for API requests
     return jsonify({
         "name": name,
         "value": value
@@ -357,11 +388,30 @@ def update_secret():
         }), 400
 
     if not store_update(name, value):
+        if request.accept_mimetypes.best_match(
+            ["application/json", "text/html"]
+        ) == "text/html":
+            return render_template(
+                "error.html",
+                message="Secret not found."
+            ), 404
+
         return jsonify({
             "error": "Secret not found"
         }), 404
 
     app.logger.info(f"Secret updated: {g.username} -> {name}")
+
+
+    if request.accept_mimetypes.best_match(
+        ["application/json", "text/html"]
+    ) == "text/html":
+        return render_template(
+            "result.html",
+            operation="Update Secret",
+            message="Secret successfully updated.",
+            name=name
+        ), 200
 
     return jsonify({
         "status": "updated"
@@ -390,11 +440,29 @@ def delete_secret():
         }), 400
 
     if not store_delete(name):
+        if request.accept_mimetypes.best_match(
+            ["application/json", "text/html"]
+        ) == "text/html":
+            return render_template(
+                "error.html",
+                message="Secret not found."
+            ), 404
+
         return jsonify({
             "error": "Secret not found"
         }), 404
 
     app.logger.info(f"Secret deleted: {g.username} -> {name}")
+
+    if request.accept_mimetypes.best_match(
+        ["application/json", "text/html"]
+    ) == "text/html":
+        return render_template(
+            "result.html",
+            operation="Delete Secret",
+            message="Secret successfully deleted.",
+            name=name
+        ), 200
 
     return jsonify({
         "status": "deleted"
