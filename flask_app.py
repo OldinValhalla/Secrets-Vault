@@ -260,6 +260,14 @@ def create_secret():
         store_create(name, value)
 
     except sqlite3.IntegrityError:
+    if request.accept_mimetypes.best_match(
+        ["application/json", "text/html"]
+    ) == "text/html":
+        return render_template(
+            "error.html",
+            message="A secret with this name already exists."
+        ), 409
+        
         return jsonify({
             "error": "Secret already exists"
         }), 409
