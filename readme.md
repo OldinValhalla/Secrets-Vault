@@ -16,8 +16,9 @@ docker compose build
 docker compose up -d
 ```
 It will prompt you to create a password for your new test admin account (15 chars).
+
 Then open https://localhost. Your browser will warn about the certificate.
-This is expected, because the certificates are self-signed.
+This is expected, because the certificates are self-signed, so click 'advanced' and 'accept risk, continue'.
 
 ## Troubleshooting
 
