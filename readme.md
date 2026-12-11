@@ -15,7 +15,7 @@ docker compose build
 ./create_account.sh testadmin admin
 docker compose up -d
 ```
-It will prompt you to create a password for your new test admin account (15 chars).
+It will prompt you to create a password for your new 'testadmin' account (15 chars).
 
 Then open https://localhost. Your browser will warn about the certificate.
 This is expected, because the certificates are self-signed, so click 'advanced' and 'accept risk, continue'.
