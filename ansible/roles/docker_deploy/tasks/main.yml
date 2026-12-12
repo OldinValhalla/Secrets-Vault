@@ -47,12 +47,9 @@
       - "2. Run this again:   ./run_app.sh"
   when: dependency_result.rc == 3
 
-- name: Stop here until an account exists
-  ansible.builtin.meta: end_play
-  when: dependency_result.rc == 3
-
 # Automate container running
 - name: Start secrets vault containers
   ansible.builtin.command:
     cmd: docker compose up -d
     chdir: "{{ project_root }}"
+  when: dependency_result.rc == 0
