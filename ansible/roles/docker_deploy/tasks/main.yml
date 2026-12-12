@@ -37,6 +37,19 @@
     chdir: "{{ project_root }}"
   changed_when: false
   register: dependency_result
+  failed_when: dependency_result.rc not in [0, 3]
+
+- name: No accounts yet, containers not started
+  ansible.builtin.debug:
+    msg:
+      - "No user accounts exist yet, so the app has not been started."
+      - "1. Create an admin:  ./create_account.sh <USERNAME> admin"
+      - "2. Run this again:   ./run_app.sh"
+  when: dependency_result.rc == 3
+
+- name: Stop here until an account exists
+  ansible.builtin.meta: end_play
+  when: dependency_result.rc == 3
 
 # Automate container running
 - name: Start secrets vault containers
