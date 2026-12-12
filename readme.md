@@ -29,4 +29,5 @@ This is expected, because the certificates are self-signed, so click 'advanced' 
 ## Troubleshooting
 
 Automation process and replicate cert or key colisions handled by ansible IaC.
+
 Tested on Ubuntu 24.04 (Ansible 2.16+).
