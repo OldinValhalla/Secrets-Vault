@@ -9,7 +9,7 @@ Run this from the project folder. This will automatically work through ansible u
 ```bash
 ./run_app.sh
 ```
-This may take a minute.
+This may take a minute or two, depending on already installed packages on your machine.
 
 
 Then you will be prompted for a name for your admin account, and a password (it will need to be at least 15 chars long). 
