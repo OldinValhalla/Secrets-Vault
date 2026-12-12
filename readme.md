@@ -35,4 +35,4 @@ This is expected, because the certificates are self-signed, so click 'advanced' 
 
 ## Troubleshooting
 
-Automation process and replica cert or key colisions handled by ansible IaC.
+Automation process and replicate cert or key colisions handled by ansible IaC.
