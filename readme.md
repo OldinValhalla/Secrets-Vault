@@ -7,7 +7,7 @@
 ## First-time setup
 Run this from the project folder. This will automatically work through ansible utilising some of the pre-made scripts; generating relevant containers, certs, keys and building the docker image:
 ```bash
-./run_app
+./run_app.sh
 ```
 
 You will then need to create an admin account:
