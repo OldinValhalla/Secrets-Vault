@@ -7,9 +7,6 @@
 ## First-time setup
 Run this from the project folder. This will automatically work through ansible utilising some of the pre-made scripts; generating relevant containers, certs, keys and building the docker image:
 ```bash
-sudo apt install ansible jq openssl python3
-```
-```
 ./run_app.sh
 ```
 
