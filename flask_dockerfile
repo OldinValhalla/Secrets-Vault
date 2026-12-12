@@ -2,7 +2,7 @@
 FROM python:3.13-slim
 
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
-RUN sudo apt install ansible -y
+RUN apt install ansible -y
 WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
