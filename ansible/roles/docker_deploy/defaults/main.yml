@@ -1,6 +1,6 @@
 
 # Project location
-project_root: "{{ playbook_dir | dirname }}"
+project_root: "{{ playbook_dir }}/.."
 
 # Docker Compose configuration
 compose_file: "{{ project_root }}/docker-compose.yml"
