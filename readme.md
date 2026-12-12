@@ -9,14 +9,10 @@ Run this from the project folder. This will automatically work through ansible u
 ```bash
 ./run_app.sh
 ```
+This may take a minute.
 
-You will then need to create an admin account:
-```bash
 
-./create_account.sh <USERNAME> admin
-
-```
-You will be prompted to make a password; it will need to be at least 15 chars long. 
+Then you will be prompted for a name for your admin account, and a password (it will need to be at least 15 chars long). 
 The admin account will allow you to create and alter secrets. 
 
 For a read only account you can use the same script:
